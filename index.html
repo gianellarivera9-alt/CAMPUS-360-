@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus 360 - Universidad ABC</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        institucional: {
+                            50: '#fef2f2',
+                            100: '#fee2e2',
+                            500: '#ef4444',
+                            600: '#dc2626',
+                            700: '#b91c1c', // Rojo principal
+                            800: '#991b1b',
+                            900: '#7f1d1d',
+                        },
+                        dark: {
+                            800: '#1e293b',
+                            900: '#0f172a', // Sidebar oscuro
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .fade-in { animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .active-nav-item {
+            background-color: rgba(255, 255, 255, 0.1);
+            border-left: 4px solid #dc2626;
+            color: #ffffff;
+        }
+
+        /* Toast notification animation */
+        .toast-enter { animation: slideInRight 0.3s forwards; }
+        .toast-leave { animation: fadeOut 0.3s forwards; }
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans h-screen flex overflow-hidden">
+
+    <!-- Notificación Toast Personalizada -->
+    <div id="custom-toast" class="fixed bottom-6 right-6 bg-dark-900 text-white px-6 py-4 rounded-xl shadow-2xl z-[200] hidden flex items-center gap-3 border-l-4 border-amber-500">
+        <i data-lucide="info" class="w-5 h-5 text-amber-500"></i>
+        <div>
+            <p class="font-bold text-sm">Aviso del Sistema</p>
+            <p id="toast-message" class="text-xs text-slate-300 mt-0.5">Mensaje...</p>
+        </div>
+    </div>
+
+    <!-- CHATBOT IA BÁSICO -->
+    <div id="chatbot-container" class="fixed bottom-6 right-6 z-[150] flex flex-col items-end">
+        <!-- Ventana del Chat -->
+        <div id="chat-window" class="hidden w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 mb-4 overflow-hidden flex-col h-96 fade-in origin-bottom-right">
+            <div class="bg-institucional-700 text-white p-4 flex justify-between items-center shadow-md z-10">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="bot" class="w-5 h-5"></i>
+                    <div>
+                        <span class="font-bold text-sm block leading-tight">Asistente IA</span>
+                        <span class="text-[10px] text-institucional-100 flex items-center gap-1"><span class="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></span> En línea</span>
+                    </div>
+                </div>
+                <button onclick="toggleChat()" class="text-institucional-100 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div id="chat-messages" class="flex-1 p-4 overflow-y-auto bg-slate-50 space-y-4 text-sm">
+                <!-- Mensaje de bienvenida por defecto -->
+                <div class="flex gap-2">
+                    <div class="w-6 h-6 bg-institucional-100 text-institucional-700 rounded-full flex items-center justify-center shrink-0 mt-1">
+                        <i data-lucide="bot" class="w-3 h-3"></i>
+                    </div>
+                    <div class="bg-white border border-slate-200 text-slate-700 p-3 rounded-xl rounded-tl-none max-w-[85%] shadow-sm">
+                        ¡Hola! Soy la IA de Campus 360. ¿Necesitas ayuda para navegar o realizar algún trámite en la plataforma?
+                    </div>
+                </div>
+            </div>
+            
+            <div class="p-3 bg-white border-t border-slate-200 flex gap-2 items-center">
+                <input type="text" id="chat-input" placeholder="Pregúntame cómo usar la web..." class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:border-institucional-500 focus:ring-1 focus:ring-institucional-500 transition-all" onkeypress="handleChatKeyPress(event)">
+                <button onclick="sendChatMessage()" class="bg-institucional-700 text-white p-2.5 rounded-lg hover:bg-institucional-800 transition-colors shadow-sm">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Botón Flotante (FAB) -->
+        <button onclick="toggleChat()" class="w-14 h-14 bg-dark-900 rounded-full shadow-xl flex items-center justify-center text-white hover:bg-black transition-transform hover:scale-105 relative border-2 border-slate-700">
+            <i data-lucide="message-square-text" class="w-6 h-6"></i>
+            <span class="absolute top-0 right-0 w-3.5 h-3.5 bg-institucional-500 border-2 border-dark-900 rounded-full"></span>
+        </button>
+    </div>
+
+    <!-- MODAL INICIAL: GUION DE VALIDACIÓN (Lean Startup) -->
+    <div id="modal-instrucciones" class="fixed inset-0 bg-slate-900/90 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col md:flex-row">
+            <!-- Lado Izquierdo: Para el Evaluador (Nexo 6) -->
+            <div class="bg-institucional-800 text-white p-8 md:w-2/5 flex flex-col justify-center relative overflow-hidden">
+                <i data-lucide="clipboard-list" class="absolute -right-4 -bottom-4 w-32 h-32 text-white opacity-10"></i>
+                <div class="relative z-10">
+                    <span class="bg-institucional-600 text-xs font-bold px-2 py-1 rounded uppercase tracking-wider mb-4 inline-block">Fase de Medición</span>
+                    <h2 class="text-2xl font-bold mb-2">Equipo Nexo 6</h2>
+                    <p class="text-institucional-100 text-sm mb-4">Lee el guion de la derecha al usuario antes de iniciar. Luego, pídele que complete estas 3 tareas:</p>
+                    <ul class="text-sm space-y-3 font-medium text-institucional-50">
+                        <li class="flex gap-2 items-start"><i data-lucide="check-circle" class="w-4 h-4 mt-0.5 text-green-400 shrink-0"></i> Tarea 1: Iniciar sesión y buscar el trámite de Constancia de Estudios.</li>
+                        <li class="flex gap-2 items-start"><i data-lucide="check-circle" class="w-4 h-4 mt-0.5 text-green-400 shrink-0"></i> Tarea 2: Llenar la solicitud, realizar el pago en línea (usando números de tarjeta inventados) y enviarla.</li>
+                        <li class="flex gap-2 items-start"><i data-lucide="check-circle" class="w-4 h-4 mt-0.5 text-green-400 shrink-0"></i> Tarea 3: Buscar el estado del expediente (EXP-9402).</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <!-- Lado Derecho: Guion para el Usuario -->
+            <div class="p-8 md:w-3/5 bg-white">
+                <div class="flex items-center gap-2 mb-4 text-institucional-700">
+                    <i data-lucide="message-square-quote" class="w-5 h-5"></i>
+                    <h3 class="font-bold text-lg uppercase tracking-wide">Guion de Validación</h3>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-5 mb-6">
+                    <p class="text-slate-700 italic text-sm leading-relaxed">
+                        "Hola, gracias por ayudarnos. Estamos probando el prototipo de <strong>Campus 360</strong>, la nueva plataforma de la <strong>Universidad ABC</strong>, <strong class="text-institucional-700">no te estamos evaluando a ti.</strong> Si algo no funciona o es confuso, es problema de nuestro diseño, no tuyo.<br><br>
+                        <strong class="text-red-600">⚠️ IMPORTANTE: Al llegar al paso de pago, por favor NO ingreses datos de tarjetas reales. Usa números inventados ya que esto es solo una prueba académica.</strong><br><br>
+                        Por favor, utiliza la técnica <strong class="text-institucional-700">'Think Aloud' (Piensa en voz alta)</strong> mientras usas la plataforma, diciéndonos qué buscas, qué esperas que haga cada botón y qué te confunde."
+                    </p>
+                </div>
+                <button onclick="iniciarExperimento()" class="w-full bg-dark-900 hover:bg-black text-white font-bold py-3.5 rounded-lg transition-colors flex items-center justify-center gap-2 shadow-lg">
+                    Entendido, iniciar prueba <i data-lucide="play" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGIN SPLIT SCREEN -->
+    <div id="view-login" class="w-full h-full flex absolute z-50 transition-opacity duration-500 bg-white">
+        <div class="hidden lg:flex w-1/2 bg-institucional-800 flex-col justify-center items-center p-12 relative overflow-hidden">
+            <div class="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
+            <div class="relative z-10 text-center flex flex-col items-center">
+                
+                <!-- Logo Insignia Construido con Código -->
+                <div class="flex items-center justify-center w-28 h-28 bg-white rounded-[2rem] shadow-2xl mb-8 transform -rotate-3 hover:rotate-0 transition-transform duration-500 border-8 border-institucional-900/20">
+                    <div class="w-full h-full border-[3px] border-institucional-700 rounded-2xl rotate-3 flex flex-col items-center justify-center bg-gradient-to-br from-white to-institucional-50 shadow-inner">
+                        <i data-lucide="book-open" class="w-10 h-10 text-institucional-700 mb-1 stroke-[2.5]"></i>
+                        <span class="font-serif font-black text-institucional-900 text-2xl leading-none tracking-tighter">ABC</span>
+                    </div>
+                </div>
+
+                <h1 class="text-4xl font-bold text-white mb-3">Universidad ABC</h1>
+                
+                <!-- Etiqueta Plataforma -->
+                <div class="bg-institucional-600/60 backdrop-blur-sm px-6 py-2 rounded-full mb-6 border border-institucional-500/40 shadow-lg">
+                    <span class="text-white text-xl font-bold tracking-widest uppercase">Campus 360</span>
+                </div>
+
+                <p class="text-institucional-100 text-lg max-w-md">Tu ecosistema digital universitario. Realiza tus trámites, pagos y seguimiento desde cualquier lugar, sin colas.</p>
+            </div>
+        </div>
+        <div class="w-full lg:w-1/2 flex items-center justify-center p-8 bg-slate-50">
+            <div class="w-full max-w-md bg-white p-10 rounded-2xl shadow-lg border border-slate-100">
+                <div class="text-center mb-8">
+                    <h2 class="text-2xl font-bold text-slate-800">Ingresar a Campus 360</h2>
+                    <p class="text-slate-500 text-sm mt-2">Accede con tus credenciales institucionales</p>
+                </div>
+                <div class="space-y-5">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Código de Estudiante</label>
+                        <div class="relative">
+                            <i data-lucide="user" class="absolute left-3 top-3 w-5 h-5 text-slate-400"></i>
+                            <input type="text" id="login-user" placeholder="Ej. Alumno58495" class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg bg-white text-slate-800 font-medium focus:ring-2 focus:ring-institucional-500 outline-none transition-all">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Contraseña</label>
+                        <div class="relative">
+                            <i data-lucide="lock" class="absolute left-3 top-3 w-5 h-5 text-slate-400"></i>
+                            <input type="password" id="login-pass" placeholder="••••••••" class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg bg-white text-slate-800 font-medium focus:ring-2 focus:ring-institucional-500 outline-none transition-all">
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center text-sm">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" checked class="rounded text-institucional-600 focus:ring-institucional-500">
+                            <span class="text-slate-600">Recordarme</span>
+                        </label>
+                        <a href="#" class="text-institucional-600 hover:text-institucional-800 font-medium">¿Olvidaste tu contraseña?</a>
+                    </div>
+                    <button onclick="procesarLogin()" class="w-full bg-institucional-700 hover:bg-institucional-800 text-white font-bold py-3 rounded-lg transition-colors mt-6 shadow-md shadow-red-500/30">
+                        Ingresar
+                    </button>
+                </div>
+                <div class="mt-8 pt-6 border-t border-slate-100 text-center">
+                    <p class="text-xs text-slate-400 font-medium uppercase tracking-wider">Prototipo Experimental - Equipo Nexo 6</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SIDEBAR OSCURO (Estilo Institucional) -->
+    <aside id="sidebar" class="hidden w-64 bg-dark-900 text-slate-300 flex-col justify-between h-full shadow-xl z-40">
+        <div>
+            <!-- Logo Area -->
+            <div class="h-16 flex items-center px-6 bg-dark-800 border-b border-slate-800">
+                <div class="w-8 h-8 bg-institucional-700 rounded flex items-center justify-center mr-3 shadow-md border border-institucional-600">
+                    <span class="font-serif font-bold text-white text-xs">ABC</span>
+                </div>
+                <div class="flex flex-col">
+                    <span class="font-bold text-sm text-white tracking-wide leading-tight">Universidad ABC</span>
+                    <span class="text-[10px] text-institucional-400 font-semibold tracking-widest">CAMPUS 360</span>
+                </div>
+            </div>
+            
+            <!-- Perfil Reducido -->
+            <div class="px-6 py-5 border-b border-slate-800">
+                <p class="text-xs text-slate-500 uppercase tracking-wider font-semibold mb-1">Estudiante</p>
+                <p id="sidebar-user-name" class="text-sm font-medium text-white truncate">Usuario</p>
+                <p class="text-xs text-institucional-400 mt-0.5">Admin. Negocios - 5to Ciclo</p>
+            </div>
+
+            <!-- Menú de Navegación -->
+            <nav class="mt-4 flex flex-col gap-1">
+                <p class="px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 mt-2">Menú Principal</p>
+                
+                <button onclick="navigateTo('view-dashboard')" class="nav-btn w-full flex items-center gap-3 px-6 py-3 text-sm hover:bg-slate-800 hover:text-white transition-all active-nav-item border-l-4 border-transparent" data-target="view-dashboard">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                    <span>Inicio</span>
+                </button>
+                
+                <button onclick="navigateTo('view-tramites')" class="nav-btn w-full flex items-center gap-3 px-6 py-3 text-sm hover:bg-slate-800 hover:text-white transition-all border-l-4 border-transparent" data-target="view-tramites">
+                    <i data-lucide="file-plus" class="w-5 h-5"></i>
+                    <span>Catálogo de Trámites</span>
+                </button>
+                
+                <button onclick="navigateTo('view-seguimiento')" class="nav-btn w-full flex items-center gap-3 px-6 py-3 text-sm hover:bg-slate-800 hover:text-white transition-all border-l-4 border-transparent" data-target="view-seguimiento">
+                    <i data-lucide="search" class="w-5 h-5"></i>
+                    <span>Seguimiento de Estado</span>
+                </button>
+
+                <button onclick="navigateTo('view-pagos')" class="nav-btn w-full flex items-center gap-3 px-6 py-3 text-sm hover:bg-slate-800 hover:text-white transition-all border-l-4 border-transparent" data-target="view-pagos">
+                    <i data-lucide="credit-card" class="w-5 h-5"></i>
+                    <span>Caja y Pagos</span>
+                </button>
+            </nav>
+        </div>
+        
+        <div class="p-4 bg-dark-800">
+            <button onclick="resetPrototype()" class="w-full flex items-center justify-center gap-2 px-4 py-2 text-slate-400 hover:text-white hover:bg-institucional-700 rounded transition-colors text-sm font-medium border border-slate-700 hover:border-institucional-600">
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+                Cerrar Sesión (Reiniciar)
+            </button>
+        </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main id="main-content" class="hidden flex-1 flex-col h-full relative overflow-hidden">
+        
+        <!-- HEADER SUPERIOR BLANCO -->
+        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 z-30 shadow-sm flex-shrink-0">
+            <div class="flex items-center text-sm text-slate-500">
+                <i data-lucide="layout" class="w-4 h-4 mr-2"></i>
+                <span class="font-bold text-slate-700">Campus 360</span>
+                <i data-lucide="chevron-right" class="w-4 h-4 mx-1"></i>
+                <span id="header-breadcrumb" class="font-semibold text-institucional-700">Inicio</span>
+            </div>
+            <div class="flex items-center gap-4">
+                <!-- Botón de Notificaciones (Reemplazo de la campanita) -->
+                <button class="relative cursor-pointer bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-institucional-700 px-3 py-1.5 rounded-md border border-slate-200 transition-colors text-sm font-bold flex items-center gap-2 shadow-sm">
+                    Notificaciones
+                    <span class="flex h-2.5 w-2.5 relative">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-institucional-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-institucional-600"></span>
+                    </span>
+                </button>
+                
+                <div id="header-user-initials" class="w-8 h-8 bg-slate-200 rounded-full flex items-center justify-center text-slate-600 font-bold border border-slate-300 uppercase text-xs">
+                    US
+                </div>
+            </div>
+        </header>
+
+        <!-- ÁREA DE SCROLL PARA EL CONTENIDO -->
+        <div class="flex-1 overflow-y-auto p-6 lg:p-8">
+            <div class="max-w-6xl mx-auto w-full">
+                
+                <!-- VISTA 1: DASHBOARD -->
+                <div id="view-dashboard" class="view-content fade-in">
+                    <!-- Banner de Bienvenida -->
+                    <div class="bg-gradient-to-r from-institucional-800 to-institucional-600 rounded-xl p-8 mb-8 text-white shadow-lg relative overflow-hidden">
+                        <div class="relative z-10">
+                            <h2 id="dashboard-welcome" class="text-3xl font-bold mb-2">Bienvenido(a) a Campus 360</h2>
+                            <p class="text-institucional-100 max-w-xl">El entorno digital oficial de la <strong>Universidad ABC</strong>. Gestiona todos tus trámites académicos, revisa tu estado de cuenta y realiza seguimientos en tiempo real.</p>
+                        </div>
+                        <i data-lucide="building" class="absolute -right-4 -bottom-4 w-48 h-48 text-white opacity-10"></i>
+                    </div>
+
+                    <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i data-lucide="zap" class="w-5 h-5 text-amber-500"></i> Accesos Rápidos
+                    </h3>
+
+                    <!-- Grid de Tarjetas Estilo Institucional -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+                        <div onclick="navigateTo('view-tramites')" class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm hover:shadow-lg hover:border-institucional-300 transition-all cursor-pointer group flex flex-col h-full">
+                            <div class="w-12 h-12 bg-institucional-50 text-institucional-700 rounded-lg flex items-center justify-center mb-4 group-hover:bg-institucional-700 group-hover:text-white transition-colors">
+                                <i data-lucide="file-plus" class="w-6 h-6"></i>
+                            </div>
+                            <h4 class="font-bold text-slate-800 mb-2">Catálogo de Trámites</h4>
+                            <p class="text-sm text-slate-500 mb-4 flex-1">Constancias, certificados, rectificación de notas, justificaciones.</p>
+                            <span class="text-institucional-700 text-sm font-semibold flex items-center gap-1 group-hover:gap-2 transition-all">
+                                Ver catálogo completo <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+
+                        <div onclick="navigateTo('view-seguimiento')" class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm hover:shadow-lg hover:border-slate-400 transition-all cursor-pointer group flex flex-col h-full">
+                            <div class="w-12 h-12 bg-slate-100 text-slate-700 rounded-lg flex items-center justify-center mb-4 group-hover:bg-slate-800 group-hover:text-white transition-colors">
+                                <i data-lucide="search" class="w-6 h-6"></i>
+                            </div>
+                            <h4 class="font-bold text-slate-800 mb-2">Seguimiento de Estado</h4>
+                            <p class="text-sm text-slate-500 mb-4 flex-1">Ingresa tu código de expediente para ver el progreso de tu trámite.</p>
+                            <span class="text-slate-700 text-sm font-semibold flex items-center gap-1 group-hover:gap-2 transition-all">
+                                Consultar estado <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+
+                        <div onclick="navigateTo('view-pagos')" class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm hover:shadow-lg hover:border-green-400 transition-all cursor-pointer group flex flex-col h-full">
+                            <div class="w-12 h-12 bg-green-50 text-green-700 rounded-lg flex items-center justify-center mb-4 group-hover:bg-green-600 group-hover:text-white transition-colors">
+                                <i data-lucide="credit-card" class="w-6 h-6"></i>
+                            </div>
+                            <h4 class="font-bold text-slate-800 mb-2">Caja y Pagos</h4>
+                            <p class="text-sm text-slate-500 mb-4 flex-1">Paga tus cuotas de pensión, derechos de exámenes y matrículas.</p>
+                            <span class="text-green-700 text-sm font-semibold flex items-center gap-1 group-hover:gap-2 transition-all">
+                                Ver estado de cuenta <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VISTA 2: CATÁLOGO DE TRÁMITES MASIVO -->
+                <div id="view-tramites" class="view-content hidden fade-in">
+                    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-800">Catálogo de Trámites</h2>
+                            <p class="text-slate-500 mt-1">Más de 20 trámites disponibles 100% en línea.</p>
+                        </div>
+                        <div class="relative w-full md:w-72">
+                            <i data-lucide="search" class="absolute left-3 top-2.5 w-5 h-5 text-slate-400"></i>
+                            <input type="text" placeholder="Buscar trámite..." class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-institucional-500 outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Pestañas Funcionales -->
+                    <div class="flex overflow-x-auto border-b border-slate-200 mb-6 pb-px" id="tabs-container">
+                        <button onclick="cambiarCategoriaTramite('cat-academicos', this)" class="tab-btn px-6 py-3 border-b-2 border-institucional-600 text-institucional-700 font-bold text-sm whitespace-nowrap transition-colors">Trámites Académicos</button>
+                        <button onclick="cambiarCategoriaTramite('cat-grados', this)" class="tab-btn px-6 py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 font-medium text-sm whitespace-nowrap transition-colors">Grados y Títulos</button>
+                        <button onclick="cambiarCategoriaTramite('cat-administrativos', this)" class="tab-btn px-6 py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 font-medium text-sm whitespace-nowrap transition-colors">Trámites Administrativos</button>
+                        <button onclick="cambiarCategoriaTramite('cat-bienestar', this)" class="tab-btn px-6 py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 font-medium text-sm whitespace-nowrap transition-colors">Bienestar Estudiantil</button>
+                    </div>
+
+                    <!-- CONTENEDORES DE CATEGORÍAS -->
+
+                    <!-- 1. Trámites Académicos -->
+                    <div id="cat-academicos" class="categoria-tramite grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <div class="bg-white border-2 border-institucional-200 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-md relative overflow-hidden">
+                            <div class="absolute top-0 right-0 bg-institucional-600 text-white text-[10px] font-bold px-3 py-1 rounded-bl-lg">MÁS SOLICITADO</div>
+                            <div class="flex items-start gap-4">
+                                <div class="bg-institucional-50 p-3 rounded-lg text-institucional-700 shrink-0">
+                                    <i data-lucide="file-signature" class="w-6 h-6"></i>
+                                </div>
+                                <div>
+                                    <h4 class="text-lg font-bold text-slate-800">Constancia de Estudios</h4>
+                                    <p class="text-sm text-slate-500 mt-1 line-clamp-2">Documento oficial que certifica tu matrícula en el periodo académico vigente.</p>
+                                    <div class="flex flex-wrap items-center gap-2 mt-3">
+                                        <span class="inline-flex items-center text-xs font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded">S/ 25.00</span>
+                                        <span class="inline-flex items-center text-xs font-medium text-green-700 bg-green-50 px-2.5 py-1 rounded">24h hábiles</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button onclick="iniciarTramite('Constancia de Estudios', 'S/ 25.00')" class="w-full sm:w-auto px-5 py-2 bg-institucional-600 hover:bg-institucional-700 text-white font-bold rounded-lg transition-colors shrink-0">
+                                Solicitar
+                            </button>
+                        </div>
+
+                        <div class="bg-white border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:border-slate-300 transition-colors">
+                            <div class="flex items-start gap-4">
+                                <div class="bg-slate-100 p-3 rounded-lg text-slate-600 shrink-0">
+                                    <i data-lucide="book-open" class="w-6 h-6"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Certificado Oficial de Notas</h4>
+                                    <p class="text-sm text-slate-500 mt-1 line-clamp-2">Récord académico consolidado de todos los ciclos cursados y aprobados.</p>
+                                    <div class="flex flex-wrap items-center gap-2 mt-2">
+                                        <span class="inline-flex items-center text-xs font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded">S/ 50.00</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button onclick="iniciarTramite('Certificado Oficial de Notas', 'S/ 50.00')" class="w-full sm:w-auto px-5 py-2 border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 rounded-lg transition-colors shrink-0">
+                                Solicitar
+                            </button>
+                        </div>
+
+                        <div class="bg-white border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:border-slate-300 transition-colors">
+                            <div class="flex items-start gap-4">
+                                <div class="bg-slate-100 p-3 rounded-lg text-slate-600 shrink-0">
+                                    <i data-lucide="calendar-off" class="w-6 h-6"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Justificación de Inasistencia</h4>
+                                    <p class="text-sm text-slate-500 mt-1 line-clamp-2">Solicitud para justificar faltas por motivos de salud (requiere CITT) o laborales.</p>
+                                    <div class="flex flex-wrap items-center gap-2 mt-2">
+                                        <span class="inline-flex items-center text-xs font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded">Gratuito</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button onclick="iniciarTramite('Justificación de Inasistencia', 'Gratuito')" class="w-full sm:w-auto px-5 py-2 border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 rounded-lg transition-colors shrink-0">
+                                Solicitar
+                            </button>
+                        </div>
+
+                        <div class="bg-white border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:border-slate-300 transition-colors">
+                            <div class="flex items-start gap-4">
+                                <div class="bg-slate-100 p-3 rounded-lg text-slate-600 shrink-0">
+                                    <i data-lucide="pause-circle" class="w-6 h-6"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Reserva de Matrícula</h4>
+                                    <p class="text-sm text-slate-500 mt-1 line-clamp-2">Suspende temporalmente tus estudios conservando tu vacante para el próximo periodo.</p>
+                                    <div class="flex flex-wrap items-center gap-2 mt-2">
+                                        <span class="inline-flex items-center text-xs font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded">S/ 30.00</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button onclick="iniciarTramite('Reserva de Matrícula', 'S/ 30.00')" class="w-full sm:w-auto px-5 py-2 border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 rounded-lg transition-colors shrink-0">
+                                Solicitar
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 2. Grados y Títulos (Inicialmente oculto) -->
+                    <div id="cat-grados" class="categoria-tramite hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <div class="bg-white border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:border-slate-300 transition-colors">
+                            <div class="flex items-start gap-4">
+                                <div class="bg-slate-100 p-3 rounded-lg text-slate-600 shrink-0">
+                                    <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Grado de Bachiller</h4>
+                                    <p class="text-sm text-slate-500 mt-1 line-clamp-2">Emisión del diploma de Bachiller (Requiere haber aprobado todos los créditos).</p>
+                                    <div class="flex flex-wrap items-center gap-2 mt-2">
+                                        <span class="inline-flex items-center text-xs font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded">S/ 850.00</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button onclick="iniciarTramite('Grado de Bachiller', 'S/ 850.00')" class="w-full sm:w-auto px-5 py-2 border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 rounded-lg transition-colors shrink-0">
+                                Solicitar
+                            </button>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:border-slate-300 transition-colors">
+                            <div class="flex items-start gap-4">
+                                <div class="bg-slate-100 p-3 rounded-lg text-slate-600 shrink-0">
+                                    <i data-lucide="award" class="w-6 h-6"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Título Profesional</h4>
+                                    <p class="text-sm text-slate-500 mt-1 line-clamp-2">Sustentación de tesis o suficiencia profesional para titulación.</p>
+                                    <div class="flex flex-wrap items-center gap-2 mt-2">
+                                        <span class="inline-flex items-center text-xs font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded">S/ 1,500.00</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button onclick="iniciarTramite('Título Profesional', 'S/ 1,500.00')" class="w-full sm:w-auto px-5 py-2 border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 rounded-lg transition-colors shrink-0">
+                                Solicitar
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 3. Trámites Administrativos (Inicialmente oculto) -->
+                    <div id="cat-administrativos" class="categoria-tramite hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <div class="bg-white border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:border-slate-300 transition-colors">
+                            <div class="flex items-start gap-4">
+                                <div class="bg-slate-100 p-3 rounded-lg text-slate-600 shrink-0">
+                                    <i data-lucide="building" class="w-6 h-6"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Traslado de Sede</h4>
+                                    <p class="text-sm text-slate-500 mt-1 line-clamp-2">Solicita el cambio de campus o modalidad de estudio para el siguiente periodo.</p>
+                                    <div class="flex flex-wrap items-center gap-2 mt-2">
+                                        <span class="inline-flex items-center text-xs font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded">S/ 120.00</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button onclick="iniciarTramite('Traslado de Sede', 'S/ 120.00')" class="w-full sm:w-auto px-5 py-2 border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 rounded-lg transition-colors shrink-0">
+                                Solicitar
+                            </button>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:border-slate-300 transition-colors">
+                            <div class="flex items-start gap-4">
+                                <div class="bg-slate-100 p-3 rounded-lg text-slate-600 shrink-0">
+                                    <i data-lucide="receipt" class="w-6 h-6"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Devolución de Pagos</h4>
+                                    <p class="text-sm text-slate-500 mt-1 line-clamp-2">Trámite para solicitar reembolsos por cobros indebidos o retiro del ciclo.</p>
+                                    <div class="flex flex-wrap items-center gap-2 mt-2">
+                                        <span class="inline-flex items-center text-xs font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded">Gratuito</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button onclick="iniciarTramite('Devolución de Pagos', 'Gratuito')" class="w-full sm:w-auto px-5 py-2 border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 rounded-lg transition-colors shrink-0">
+                                Solicitar
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 4. Bienestar Estudiantil (Inicialmente oculto) -->
+                    <div id="cat-bienestar" class="categoria-tramite hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <div class="bg-white border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:border-slate-300 transition-colors">
+                            <div class="flex items-start gap-4">
+                                <div class="bg-slate-100 p-3 rounded-lg text-slate-600 shrink-0">
+                                    <i data-lucide="heart-pulse" class="w-6 h-6"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Cita Psicológica</h4>
+                                    <p class="text-sm text-slate-500 mt-1 line-clamp-2">Reserva una sesión confidencial con el área de consejería estudiantil.</p>
+                                    <div class="flex flex-wrap items-center gap-2 mt-2">
+                                        <span class="inline-flex items-center text-xs font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded">Gratuito</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button onclick="iniciarTramite('Cita Psicológica', 'Gratuito')" class="w-full sm:w-auto px-5 py-2 border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 rounded-lg transition-colors shrink-0">
+                                Solicitar
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- VISTA 3: CAJA Y PAGOS -->
+                <div id="view-pagos" class="view-content hidden fade-in">
+                    <div class="mb-8">
+                        <h2 class="text-2xl font-bold text-slate-800">Caja y Pagos</h2>
+                        <p class="text-slate-500 mt-1">Revisa tu estado de cuenta y cancela tus deudas pendientes.</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        <div class="lg:col-span-2">
+                            <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden mb-6">
+                                <div class="p-6 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
+                                    <h3 class="font-bold text-slate-800">Deudas Pendientes</h3>
+                                    <span class="bg-red-100 text-red-700 font-bold px-3 py-1 rounded-full text-sm">S/ 350.00 Total</span>
+                                </div>
+                                <div class="divide-y divide-slate-100">
+                                    <div class="p-6 flex items-center justify-between">
+                                        <div class="flex items-center gap-4">
+                                            <input type="checkbox" checked class="w-5 h-5 rounded text-institucional-600 focus:ring-institucional-500">
+                                            <div>
+                                                <p class="font-bold text-slate-800">Cuota 2 - Semestre 2026-1</p>
+                                                <p class="text-sm text-red-600 mt-0.5 font-medium"><i data-lucide="alert-circle" class="w-3 h-3 inline"></i> Venció el 15/04/2026</p>
+                                            </div>
+                                        </div>
+                                        <div class="text-right">
+                                            <p class="font-bold text-lg text-slate-800">S/ 350.00</p>
+                                        </div>
+                                    </div>
+                                    <div class="p-6 flex items-center justify-between bg-slate-50 opacity-60">
+                                        <div class="flex items-center gap-4">
+                                            <input type="checkbox" disabled class="w-5 h-5 rounded border-slate-300">
+                                            <div>
+                                                <p class="font-bold text-slate-800">Cuota 3 - Semestre 2026-1</p>
+                                                <p class="text-sm text-slate-500 mt-0.5 font-medium">Vence el 15/05/2026</p>
+                                            </div>
+                                        </div>
+                                        <div class="text-right">
+                                            <p class="font-bold text-lg text-slate-800">S/ 350.00</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="lg:col-span-1">
+                            <div class="bg-slate-800 rounded-xl p-6 text-white shadow-lg">
+                                <h3 class="font-bold text-lg border-b border-slate-700 pb-4 mb-4">Resumen a Pagar</h3>
+                                <div class="flex justify-between items-center mb-6">
+                                    <span class="text-slate-400">Total seleccionado:</span>
+                                    <span class="text-3xl font-bold">S/ 350.00</span>
+                                </div>
+                                <button onclick="procesarPagoCaja(this)" class="w-full bg-green-500 hover:bg-green-400 text-white font-bold py-3.5 rounded-lg flex items-center justify-center gap-2 transition-colors">
+                                    <i data-lucide="credit-card" class="w-5 h-5"></i> Pagar en línea
+                                </button>
+                                <p class="text-xs text-slate-400 text-center mt-4">Transacción segura procesada por Niubiz. Se aceptan todas las tarjetas.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VISTA 4: FORMULARIO (WIZARD - Happy Path) -->
+                <div id="view-formulario" class="view-content hidden fade-in">
+                    <div class="mb-6">
+                        <button onclick="navigateTo('view-tramites')" class="text-institucional-600 hover:text-institucional-800 text-sm font-semibold flex items-center gap-1 mb-4">
+                            <i data-lucide="arrow-left" class="w-4 h-4"></i> Volver a Trámites
+                        </button>
+                        <h2 id="form-tramite-title" class="text-2xl font-bold text-slate-800">Solicitud: Constancia de Estudios</h2>
+                        <p class="text-slate-500 mt-1">Paso 1 de 1: Completar información y realizar pago</p>
+                    </div>
+
+                    <div class="flex flex-col lg:flex-row gap-8">
+                        <div class="flex-1 bg-white border border-slate-200 rounded-xl shadow-sm p-6 lg:p-8">
+                            <h3 class="text-lg font-bold text-slate-800 mb-6 border-b border-slate-100 pb-3">Datos del Trámite</h3>
+                            
+                            <div class="space-y-6">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div>
+                                        <label class="block text-sm font-semibold text-slate-700 mb-1">Programa / Carrera</label>
+                                        <input type="text" value="Administración de Negocios" disabled class="w-full px-4 py-2 border border-slate-200 rounded-lg bg-slate-50 text-slate-500">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-semibold text-slate-700 mb-1">Ciclo Actual</label>
+                                        <input type="text" value="5to Ciclo (2026-1)" disabled class="w-full px-4 py-2 border border-slate-200 rounded-lg bg-slate-50 text-slate-500">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-1">Motivo de la solicitud <span class="text-institucional-600">*</span></label>
+                                    <select class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-institucional-500 focus:border-institucional-500 outline-none bg-white">
+                                        <option value="">Seleccione el motivo principal...</option>
+                                        <option value="practicas">Prácticas Pre-profesionales</option>
+                                        <option value="trabajo">Búsqueda de Empleo</option>
+                                        <option value="seguro">Seguro de Salud / Essalud</option>
+                                        <option value="otros">Otros motivos</option>
+                                    </select>
+                                </div>
+
+                                <div id="payment-container">
+                                    <label id="form-pago-label" class="block text-sm font-semibold text-slate-700 mb-2">Pago en Línea (S/ 25.00) <span class="text-institucional-600">*</span></label>
+                                    <div id="payment-section" class="bg-slate-50 border border-slate-200 rounded-xl p-5 shadow-inner">
+                                        <div class="flex items-center gap-3 mb-4">
+                                            <i data-lucide="credit-card" class="w-6 h-6 text-slate-600"></i>
+                                            <span class="font-bold text-slate-700 text-sm">Tarjeta de Crédito / Débito</span>
+                                            <div class="ml-auto flex gap-2">
+                                                <span class="bg-blue-800 text-white text-[10px] font-bold px-2 py-0.5 rounded italic shadow-sm">VISA</span>
+                                                <span class="bg-orange-500 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-sm">MC</span>
+                                            </div>
+                                        </div>
+                                        <div class="space-y-3">
+                                            <input type="text" id="cc-num" placeholder="0000 0000 0000 0000" class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-institucional-500 outline-none font-mono text-sm bg-white">
+                                            <div class="grid grid-cols-2 gap-4">
+                                                <input type="text" id="cc-exp" placeholder="MM/AA" class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-institucional-500 outline-none font-mono text-sm bg-white">
+                                                <input type="password" id="cc-cvv" placeholder="CVV" class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-institucional-500 outline-none font-mono text-sm bg-white">
+                                            </div>
+                                            <input type="text" id="cc-name" placeholder="Nombre del Titular" class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-institucional-500 outline-none text-sm uppercase bg-white">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 flex items-start gap-3">
+                                    <input type="checkbox" id="dj" class="mt-1 rounded text-institucional-600 focus:ring-institucional-500 cursor-pointer">
+                                    <label for="dj" class="text-sm text-amber-800 cursor-pointer">
+                                        Declaro bajo juramento que los datos ingresados son verdaderos. Entiendo que cualquier falsedad anulará el trámite.
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="w-full lg:w-80 shrink-0">
+                            <div class="bg-slate-800 text-white rounded-xl shadow-lg overflow-hidden sticky top-6">
+                                <div class="p-6 border-b border-slate-700">
+                                    <h4 class="font-bold text-lg mb-1">Resumen del Trámite</h4>
+                                    <p class="text-slate-400 text-sm">Verifica la información antes de enviar</p>
+                                </div>
+                                <div class="p-6 space-y-4">
+                                    <div class="flex justify-between text-sm">
+                                        <span class="text-slate-400">Costo del Trámite:</span>
+                                        <span id="form-resumen-costo" class="font-bold text-white">S/ 25.00</span>
+                                    </div>
+                                    <div class="flex justify-between text-sm">
+                                        <span class="text-slate-400">Plazo de entrega:</span>
+                                        <span class="font-medium text-white">24 horas</span>
+                                    </div>
+                                    <div class="flex justify-between text-sm">
+                                        <span class="text-slate-400">Formato:</span>
+                                        <span class="font-medium text-white">Digital (PDF)</span>
+                                    </div>
+                                </div>
+                                <div class="p-6 bg-slate-900 border-t border-slate-700">
+                                    <button onclick="submitForm(this)" class="w-full py-3 bg-institucional-600 hover:bg-institucional-500 text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2">
+                                        <i data-lucide="send" class="w-4 h-4"></i> Procesar Solicitud
+                                    </button>
+                                    <button onclick="navigateTo('view-tramites')" class="w-full py-3 mt-3 text-slate-400 hover:text-white font-medium text-sm transition-colors">
+                                        Cancelar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VISTA 5: PANTALLA DE ÉXITO -->
+                <div id="view-exito" class="view-content hidden fade-in">
+                    <div class="max-w-2xl mx-auto mt-8 bg-white border border-slate-200 rounded-2xl shadow-lg p-10 text-center relative overflow-hidden">
+                        <div class="absolute top-0 left-0 w-full h-2 bg-green-500"></div>
+                        <div class="w-24 h-24 bg-green-50 rounded-full flex items-center justify-center mx-auto mb-6">
+                            <i data-lucide="check-circle-2" class="w-12 h-12 text-green-500"></i>
+                        </div>
+                        <h2 class="text-3xl font-bold text-slate-800 mb-4">¡Trámite Registrado con Éxito!</h2>
+                        <p class="text-slate-600 mb-8 max-w-md mx-auto">Tu solicitud ha sido ingresada a <strong>Campus 360</strong> y el pago ha sido procesado.</p>
+                        
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-6 mb-8 inline-block min-w-[300px]">
+                            <p class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-2">Número de Expediente</p>
+                            <p class="text-4xl font-mono font-bold text-institucional-700 tracking-widest">EXP-9402</p>
+                        </div>
+                        
+                        <div class="flex flex-col sm:flex-row justify-center gap-4">
+                            <button onclick="navigateTo('view-dashboard')" class="px-6 py-3 border border-slate-300 text-slate-700 font-semibold rounded-lg hover:bg-slate-50 transition-colors">
+                                Volver al Inicio
+                            </button>
+                            <button onclick="navigateTo('view-seguimiento')" class="px-6 py-3 bg-institucional-600 hover:bg-institucional-700 text-white font-bold rounded-lg shadow-md transition-colors">
+                                Rastrear Expediente
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VISTA 6: SEGUIMIENTO / HISTORIAL -->
+                <div id="view-seguimiento" class="view-content hidden fade-in">
+                    <div class="mb-8">
+                        <h2 class="text-2xl font-bold text-slate-800">Seguimiento de Estado</h2>
+                        <p class="text-slate-500 mt-1">Consulta el progreso de tus trámites en tiempo real.</p>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm mb-8">
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Buscar por Número de Expediente</label>
+                        <div class="flex flex-col sm:flex-row gap-4">
+                            <div class="relative flex-1">
+                                <i data-lucide="search" class="absolute left-4 top-3.5 w-5 h-5 text-slate-400"></i>
+                                <input type="text" id="codigo-busqueda" placeholder="Ej: EXP-9402" class="w-full pl-11 pr-4 py-3 border border-slate-300 rounded-lg font-mono uppercase text-lg focus:ring-2 focus:ring-institucional-500 outline-none">
+                            </div>
+                            <button onclick="buscarTramite(this)" class="px-8 py-3 bg-dark-800 hover:bg-dark-900 text-white font-bold rounded-lg transition-colors shrink-0 flex items-center justify-center gap-2">
+                                Buscar
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="estado-vacio-seguimiento" class="bg-slate-50 border border-dashed border-slate-300 rounded-xl py-16 text-center">
+                        <div class="w-16 h-16 bg-white shadow-sm rounded-full flex items-center justify-center mx-auto mb-4 border border-slate-100">
+                            <i data-lucide="folder-search" class="w-8 h-8 text-slate-400"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-700 mb-1">Sin resultados visibles</h3>
+                        <p class="text-slate-500 text-sm">Ingresa tu número de expediente en el buscador superior.</p>
+                    </div>
+
+                    <div id="resultado-seguimiento" class="hidden bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden fade-in">
+                        <div class="p-6 border-b border-slate-200 bg-slate-50 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div>
+                                <div class="flex items-center gap-3 mb-1">
+                                    <span class="bg-institucional-100 text-institucional-800 font-mono text-xs font-bold px-2.5 py-1 rounded border border-institucional-200">EXP-9402</span>
+                                    <span class="text-xs font-semibold text-slate-500"><i data-lucide="calendar" class="w-3 h-3 inline mr-1"></i> Hoy, 10:45 AM</span>
+                                </div>
+                                <h3 class="text-xl font-bold text-slate-800">Constancia de Estudios</h3>
+                            </div>
+                            <div class="inline-flex items-center gap-2 bg-amber-100 border border-amber-200 text-amber-800 px-4 py-2 rounded-full font-bold text-sm">
+                                <span class="relative flex h-3 w-3">
+                                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                                  <span class="relative inline-flex rounded-full h-3 w-3 bg-amber-500"></span>
+                                </span>
+                                En Proceso
+                            </div>
+                        </div>
+
+                        <div class="p-8">
+                            <div class="relative">
+                                <div class="absolute left-8 top-0 h-full w-0.5 bg-slate-200"></div>
+                                
+                                <div class="relative flex items-start gap-6 mb-8">
+                                    <div class="w-16 flex justify-end shrink-0 pt-1">
+                                        <span class="text-xs font-bold text-slate-400">10:45 AM</span>
+                                    </div>
+                                    <div class="w-6 h-6 rounded-full bg-institucional-600 border-4 border-white shadow-sm z-10 shrink-0 mt-0.5"></div>
+                                    <div>
+                                        <h4 class="font-bold text-slate-800 text-base">Expediente Ingresado</h4>
+                                        <p class="text-sm text-slate-500 mt-1">Tu solicitud y comprobante de pago han sido recibidos por el sistema.</p>
+                                    </div>
+                                </div>
+
+                                <div class="relative flex items-start gap-6 mb-8">
+                                    <div class="w-16 flex justify-end shrink-0 pt-1">
+                                        <span class="text-xs font-bold text-institucional-600">Ahora</span>
+                                    </div>
+                                    <div class="w-6 h-6 rounded-full bg-amber-500 border-4 border-white shadow-sm z-10 shrink-0 mt-0.5 relative">
+                                        <div class="absolute inset-0 rounded-full bg-amber-500 animate-ping opacity-20"></div>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-bold text-slate-800 text-base">En Revisión Académica</h4>
+                                        <p class="text-sm text-slate-500 mt-1">Registros Académicos está verificando tu matrícula y notas.</p>
+                                    </div>
+                                </div>
+
+                                <div class="relative flex items-start gap-6 mb-8 opacity-40">
+                                    <div class="w-16 flex justify-end shrink-0 pt-1">
+                                        <span class="text-xs font-bold text-slate-400">Pendiente</span>
+                                    </div>
+                                    <div class="w-6 h-6 rounded-full bg-slate-200 border-4 border-white shadow-sm z-10 shrink-0 mt-0.5"></div>
+                                    <div>
+                                        <h4 class="font-bold text-slate-800 text-base">Firma Digital</h4>
+                                        <p class="text-sm text-slate-500 mt-1">Secretaría General aplicará la firma electrónica al documento.</p>
+                                    </div>
+                                </div>
+
+                                <div class="relative flex items-start gap-6 opacity-40">
+                                    <div class="w-16 flex justify-end shrink-0 pt-1">
+                                        <span class="text-xs font-bold text-slate-400">Pendiente</span>
+                                    </div>
+                                    <div class="w-6 h-6 rounded-full bg-slate-200 border-4 border-white shadow-sm z-10 shrink-0 mt-0.5"></div>
+                                    <div>
+                                        <h4 class="font-bold text-slate-800 text-base">Emisión Completada</h4>
+                                        <p class="text-sm text-slate-500 mt-1">El documento estará listo para descarga en esta plataforma.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL SEQ PARA EL EXPERIMENTO -->
+    <div id="modal-feedback" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[100] flex items-center justify-center fade-in">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full text-center relative mx-4">
+            <div class="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="clipboard-check" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-2xl font-bold text-slate-800 mb-2">¡Misión Cumplida!</h3>
+            <p class="text-slate-600 text-sm mb-6">Has finalizado el recorrido principal de prueba.</p>
+            
+            <div class="text-left mb-8 bg-slate-50 p-5 rounded-xl border border-slate-200">
+                <p class="text-xs font-bold text-institucional-700 uppercase tracking-wider mb-3">Atención Evaluador (Equipo Nexo 6):</p>
+                <p class="text-sm text-slate-700 mb-2">Es momento de registrar la métrica de éxito. Pregúntale al usuario:</p>
+                <div class="bg-white p-3 border border-slate-200 rounded-lg shadow-sm">
+                    <p class="text-sm font-bold text-slate-800 text-center">"Del 1 al 7, ¿qué tan difícil fue realizar el trámite en esta plataforma?"</p>
+                </div>
+            </div>
+
+            <button onclick="resetPrototype()" class="w-full bg-dark-900 hover:bg-black text-white font-bold py-3 rounded-lg transition-colors">
+                Finalizar y Reiniciar Prototipo
+            </button>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        function iniciarExperimento() {
+            const modalInicio = document.getElementById('modal-instrucciones');
+            modalInicio.style.opacity = '0';
+            modalInicio.style.transition = 'opacity 0.4s ease';
+            setTimeout(() => {
+                modalInicio.classList.add('hidden');
+            }, 400);
+        }
+
+        // Procesar Login y capturar código de estudiante
+        function procesarLogin() {
+            const userInput = document.getElementById('login-user').value.trim();
+            const userCode = userInput !== '' ? userInput : 'Alumno58495'; // Valor por defecto
+            
+            // Inyectar el código en la interfaz
+            document.getElementById('sidebar-user-name').innerText = userCode;
+            document.getElementById('dashboard-welcome').innerText = 'Bienvenido(a) a Campus 360, ' + userCode;
+            document.getElementById('header-user-initials').innerText = userCode.substring(0, 2).toUpperCase();
+
+            // Continuar con la navegación normal
+            navigateTo('view-dashboard');
+        }
+
+        // Función dinámica para iniciar cualquier trámite
+        function iniciarTramite(nombreTramite, costo) {
+            // Cambiar los textos dinámicos del formulario
+            document.getElementById('form-tramite-title').innerText = 'Solicitud: ' + nombreTramite;
+            document.getElementById('form-resumen-costo').innerText = costo;
+
+            const paymentContainer = document.getElementById('payment-container');
+            const pagoLabel = document.getElementById('form-pago-label');
+
+            // Lógica: Si es gratuito, ocultamos la pasarela de pagos
+            if (costo === 'Gratuito') {
+                paymentContainer.style.display = 'none';
+            } else {
+                paymentContainer.style.display = 'block';
+                pagoLabel.innerHTML = `Pago en Línea (${costo}) <span class="text-institucional-600">*</span>`;
+            }
+
+            // Finalmente navegamos a la vista
+            navigateTo('view-formulario');
+        }
+
+        // Lógica de Pestañas (Tabs) en el Catálogo de Trámites
+        function cambiarCategoriaTramite(catId, btn) {
+            // 1. Ocultar todos los contenedores de categoría
+            document.querySelectorAll('.categoria-tramite').forEach(el => {
+                el.classList.add('hidden');
+            });
+            
+            // 2. Mostrar el contenedor seleccionado
+            const targetCat = document.getElementById(catId);
+            if(targetCat) {
+                targetCat.classList.remove('hidden');
+                // Efecto visual simple al cambiar de pestaña
+                targetCat.classList.add('fade-in');
+                setTimeout(() => targetCat.classList.remove('fade-in'), 400);
+            }
+
+            // 3. Resetear estilos de todos los botones (volverlos grises)
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                b.classList.remove('border-institucional-600', 'text-institucional-700', 'font-bold');
+                b.classList.add('border-transparent', 'text-slate-500', 'hover:text-slate-800', 'font-medium');
+            });
+
+            // 4. Aplicar estilos activos al botón presionado (volverlo rojo y negrita)
+            btn.classList.remove('border-transparent', 'text-slate-500', 'hover:text-slate-800', 'font-medium');
+            btn.classList.add('border-institucional-600', 'text-institucional-700', 'font-bold');
+        }
+
+        // Función para procesar pagos desde el módulo de Caja
+        function procesarPagoCaja(btn) {
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> Procesando...';
+            lucide.createIcons();
+            
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+                navigateTo('view-exito');
+            }, 1500);
+        }
+
+        const breadcrumbs = {
+            'view-dashboard': 'Inicio',
+            'view-tramites': 'Catálogo de Trámites',
+            'view-pagos': 'Caja y Pagos',
+            'view-formulario': 'Nueva Solicitud',
+            'view-exito': 'Confirmación',
+            'view-seguimiento': 'Seguimiento de Estado'
+        };
+
+        function navigateTo(viewId) {
+            if(viewId !== 'view-login') {
+                const loginView = document.getElementById('view-login');
+                if(!loginView.classList.contains('hidden')) {
+                    loginView.style.opacity = '0';
+                    setTimeout(() => {
+                        loginView.classList.add('hidden');
+                        document.getElementById('sidebar').classList.replace('hidden', 'flex');
+                        document.getElementById('main-content').classList.replace('hidden', 'flex');
+                    }, 500);
+                }
+            }
+
+            document.querySelectorAll('.view-content').forEach(el => el.classList.add('hidden'));
+
+            const targetView = document.getElementById(viewId);
+            if(targetView) {
+                targetView.classList.remove('hidden');
+                
+                if(breadcrumbs[viewId]) {
+                    document.getElementById('header-breadcrumb').innerText = breadcrumbs[viewId];
+                }
+
+                document.querySelectorAll('.nav-btn').forEach(btn => {
+                    if(btn.dataset.target === viewId || (viewId === 'view-formulario' && btn.dataset.target === 'view-tramites') || (viewId === 'view-exito' && btn.dataset.target === 'view-tramites')) {
+                        btn.classList.add('active-nav-item');
+                        btn.classList.remove('text-slate-400');
+                    } else {
+                        btn.classList.remove('active-nav-item');
+                        btn.classList.add('text-slate-400');
+                    }
+                });
+            }
+        }
+
+        function submitForm(btn) {
+            const ccNum = document.getElementById('cc-num');
+            const paymentContainer = document.getElementById('payment-container');
+            
+            // Solo validar tarjeta si el contenedor de pago está visible (no es gratuito)
+            if(paymentContainer.style.display !== 'none' && (!ccNum.value || ccNum.value.length < 14)) {
+                ccNum.classList.add('ring-2', 'ring-red-500', 'border-red-500');
+                setTimeout(() => ccNum.classList.remove('ring-2', 'ring-red-500', 'border-red-500'), 1500);
+                return;
+            }
+
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Procesando...';
+            lucide.createIcons();
+            
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+                navigateTo('view-exito');
+            }, 1500);
+        }
+
+        function buscarTramite(btn) {
+            const input = document.getElementById('codigo-busqueda');
+            const originalText = btn.innerHTML;
+            
+            if(input.value.trim() !== '') {
+                btn.innerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>';
+                lucide.createIcons();
+
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    document.getElementById('estado-vacio-seguimiento').classList.add('hidden');
+                    document.getElementById('resultado-seguimiento').classList.remove('hidden');
+                    
+                    setTimeout(() => {
+                        document.getElementById('modal-feedback').classList.remove('hidden');
+                    }, 3500);
+
+                }, 1000);
+            } else {
+                input.classList.add('ring-2', 'ring-red-500', 'border-red-500');
+                setTimeout(() => {
+                    input.classList.remove('ring-2', 'ring-red-500', 'border-red-500');
+                }, 1500);
+            }
+        }
+
+        function resetPrototype() {
+            document.getElementById('modal-feedback').classList.add('hidden');
+            document.getElementById('sidebar').classList.add('hidden');
+            document.getElementById('main-content').classList.add('hidden');
+            
+            document.getElementById('codigo-busqueda').value = '';
+            document.getElementById('estado-vacio-seguimiento').classList.remove('hidden');
+            document.getElementById('resultado-seguimiento').classList.add('hidden');
+            if(document.getElementById('dj')) document.getElementById('dj').checked = false;
+            
+            // Limpiar Chatbot
+            document.getElementById('chat-window').classList.add('hidden');
+            document.getElementById('chat-window').classList.remove('flex');
+            document.getElementById('chat-input').value = '';
+            // Restaurar mensajes a default
+            document.getElementById('chat-messages').innerHTML = `
+                <div class="flex gap-2">
+                    <div class="w-6 h-6 bg-institucional-100 text-institucional-700 rounded-full flex items-center justify-center shrink-0 mt-1">
+                        <i data-lucide="bot" class="w-3 h-3"></i>
+                    </div>
+                    <div class="bg-white border border-slate-200 text-slate-700 p-3 rounded-xl rounded-tl-none max-w-[85%] shadow-sm">
+                        ¡Hola! Soy la IA de Campus 360. ¿Necesitas ayuda para navegar o realizar algún trámite en la plataforma?
+                    </div>
+                </div>`;
+            
+            // Resetear pestañas al estado inicial (Académicos)
+            const btnAcademicos = document.querySelector('.tab-btn'); // El primero
+            if(btnAcademicos) cambiarCategoriaTramite('cat-academicos', btnAcademicos);
+
+            const inputsToClear = ['cc-num', 'cc-exp', 'cc-cvv', 'cc-name', 'login-user', 'login-pass'];
+            inputsToClear.forEach(id => {
+                if(document.getElementById(id)) document.getElementById(id).value = '';
+            });
+            
+            const loginView = document.getElementById('view-login');
+            const modalInicio = document.getElementById('modal-instrucciones');
+            
+            loginView.classList.remove('hidden');
+            modalInicio.classList.remove('hidden');
+            
+            setTimeout(() => {
+                loginView.style.opacity = '1';
+                modalInicio.style.opacity = '1';
+                navigateTo('view-dashboard'); 
+                document.getElementById('sidebar').classList.replace('flex', 'hidden');
+                document.getElementById('main-content').classList.replace('flex', 'hidden');
+                loginView.classList.remove('hidden');
+            }, 50);
+        }
+
+        // --- LÓGICA DEL CHATBOT IA BÁSICO ---
+        function toggleChat() {
+            const chatWindow = document.getElementById('chat-window');
+            const isHidden = chatWindow.classList.contains('hidden');
+            
+            if(isHidden) {
+                chatWindow.classList.remove('hidden');
+                chatWindow.classList.add('flex');
+                setTimeout(() => document.getElementById('chat-input').focus(), 100);
+            } else {
+                chatWindow.classList.add('hidden');
+                chatWindow.classList.remove('flex');
+            }
+        }
+
+        function handleChatKeyPress(e) {
+            if (e.key === 'Enter') sendChatMessage();
+        }
+
+        function sendChatMessage() {
+            const input = document.getElementById('chat-input');
+            const message = input.value.trim();
+            if(!message) return;
+
+            // Agregar mensaje del usuario
+            addMessageToChat(message, 'user');
+            input.value = '';
+
+            // Mostrar "Escribiendo..."
+            const typingId = addTypingIndicator();
+
+            // Simular tiempo de procesamiento de IA
+            setTimeout(() => {
+                document.getElementById(typingId).remove(); // Quitar "Escribiendo..."
+                const response = getBotResponse(message.toLowerCase());
+                addMessageToChat(response, 'bot');
+            }, 800 + Math.random() * 1000);
+        }
+
+        function addMessageToChat(text, sender) {
+            const chatBox = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = `flex gap-2 ${sender === 'user' ? 'justify-end' : ''}`;
+            
+            if (sender === 'user') {
+                div.innerHTML = `
+                    <div class="bg-institucional-700 text-white p-3 rounded-xl rounded-tr-none max-w-[85%] shadow-sm">
+                        ${text}
+                    </div>`;
+            } else {
+                div.innerHTML = `
+                    <div class="w-6 h-6 bg-institucional-100 text-institucional-700 rounded-full flex items-center justify-center shrink-0 mt-1">
+                        <i data-lucide="bot" class="w-3 h-3"></i>
+                    </div>
+                    <div class="bg-white border border-slate-200 text-slate-700 p-3 rounded-xl rounded-tl-none max-w-[85%] shadow-sm">
+                        ${text}
+                    </div>`;
+            }
+            
+            chatBox.appendChild(div);
+            lucide.createIcons();
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function addTypingIndicator() {
+            const chatBox = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            const id = 'typing-' + Date.now();
+            div.id = id;
+            div.className = 'flex gap-2';
+            div.innerHTML = `
+                <div class="w-6 h-6 bg-institucional-100 text-institucional-700 rounded-full flex items-center justify-center shrink-0 mt-1">
+                    <i data-lucide="bot" class="w-3 h-3"></i>
+                </div>
+                <div class="bg-white border border-slate-200 p-3 rounded-xl rounded-tl-none shadow-sm flex gap-1 items-center h-10">
+                    <div class="w-2 h-2 bg-slate-300 rounded-full animate-bounce"></div>
+                    <div class="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
+                    <div class="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                </div>`;
+            chatBox.appendChild(div);
+            lucide.createIcons();
+            chatBox.scrollTop = chatBox.scrollHeight;
+            return id;
+        }
+
+        function getBotResponse(text) {
+            // Reglas de negocio (Keywords)
+            if(text.includes('constancia') || text.includes('tramite') || text.includes('trámite') || text.includes('certificado') || text.includes('solicitar')) {
+                return "Para iniciar un trámite, ve a la opción <strong>'Catálogo de Trámites'</strong> en el menú de la izquierda. Luego, busca la pestaña 'Trámites Académicos' y haz clic en 'Solicitar' junto al documento que necesitas.";
+            } else if (text.includes('pago') || text.includes('pagar') || text.includes('deuda') || text.includes('cuota') || text.includes('caja')) {
+                return "Para temas financieros, haz clic en <strong>'Caja y Pagos'</strong> en el menú lateral. Allí verás tus cuotas pendientes y podrás pagarlas de forma segura con tarjeta.";
+            } else if (text.includes('estado') || text.includes('seguimiento') || text.includes('expediente') || text.includes('ver') || text.includes('donde esta mi tramite')) {
+                return "Si ya hiciste un trámite y tienes tu número (ej: EXP-9402), ve a la opción <strong>'Seguimiento de Estado'</strong>. Escribe el número en el buscador y te mostraré en qué fase se encuentra.";
+            } else if (text.includes('hola') || text.includes('buenos') || text.includes('buenas') || text.includes('ayuda')) {
+                return "¡Hola! Estoy programado para enseñarte a usar esta plataforma. Pregúntame cómo hacer un trámite, cómo pagar una cuota o cómo hacer seguimiento a tus solicitudes.";
+            } else {
+                // Fallback de seguridad (WhatsApp inventado)
+                return "Lo siento, mi alcance es guiarte únicamente en el uso de esta plataforma web. Para consultas complejas, reclamos o atención personalizada, por favor escríbenos a nuestro WhatsApp oficial: <strong>+51 987 654 321</strong>.";
+            }
+        }
+
+    </script>
+</body>
+</html>
